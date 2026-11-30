@@ -1,4 +1,4 @@
-# SpecForge user guide
+# SpecForge user guide (Linux)
 
 SpecForge lets you design an API once and get everything else from it: an OpenAPI 3.1 and AsyncAPI 3.0
 specification, a Spring Boot + Apache Camel project that compiles, and sequence and class diagrams. You
@@ -34,7 +34,21 @@ This guide is task by task. For the technical reference (the model, the generate
 
 ## 1. Start SpecForge
 
-You need Java 21, Maven 3.9+ and Node 22+.
+**The easy way: download it.** The [releases page](https://github.com/sameerumralkar/SpecForge-Linux/releases/latest) has SpecForge for Linux, ready to
+run, with its own Java, so nothing else needs installing:
+
+1. Download `SpecForge-<version>-linux-x64.tar.gz` and unpack it: `tar -xzf SpecForge-*-linux-x64.tar.gz`.
+2. Run `SpecForge/bin/SpecForge` from a terminal.
+3. The terminal shows SpecForge's log, and your browser opens at **http://localhost:8080**.
+
+Keep it running while you work; press Ctrl+C to stop SpecForge. Your projects are saved in `~/.specforge`: back
+that folder up to keep them. Options go after the program name: `--server.port=8090` if 8080 is taken,
+`--specforge.data-dir=~/specs` to keep the projects elsewhere. SpecForge only accepts connections from your own
+computer.
+
+If you already have Java 21, `SpecForge-<version>-jar.zip` is smaller: unzip it and run `./start-specforge.sh`.
+
+**From the source code** (to change SpecForge itself), you need Java 21, Maven 3.9+ and Node 22+.
 
 ```bash
 cd backend && mvn spring-boot:run          # the API, on http://localhost:8080

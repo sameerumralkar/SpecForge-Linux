@@ -1,0 +1,93 @@
+# Publishes a SpecForge for Linux release: tests on Linux, packages SpecForge with its own Java runtime,
+# starts the package to check it works, then attaches it to a GitHub release.
+# Start it by pushing a tag (git tag v1.0.0 && git push origin v1.0.0), or from the Actions tab with a version.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, e.g. 1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package for Linux
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      MAKE_JAR_ZIP: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Build the jar, with the UI inside
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund && npm run build)
+          (cd backend && mvn -B -ntp package -DskipTests)
+      - name: Package
+        run: packaging/package.sh "${VERSION#v}"
+      - name: Start the package and check it works
+        run: packaging/smoke-test.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: specforge-linux
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${VERSION#v}"
+          cat > notes.md <<NOTES
+          ## Downloads
+
+          | System | Download | Start it |
+          |---|---|---|
+          | **Linux** (64-bit) | \`SpecForge-$v-linux-x64.tar.gz\` | \`tar -xzf\` it, then run \`SpecForge/bin/SpecForge\` |
+          | **With your own Java 21** | \`SpecForge-$v-jar.zip\` | Unzip, then run \`./start-specforge.sh\` |
+
+          The Linux download brings its own Java, so nothing else needs installing. SpecForge opens in your browser at
+          http://localhost:8080 and keeps your projects in \`~/.specforge\`. Press Ctrl+C in its terminal to stop it.
+          See \`README.txt\` in the download for options.
+
+          The package was started and checked on Linux before publishing.
+          NOTES
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "v$v" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "v$v" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "SpecForge for Linux $v" --notes-file notes.md
+          fi
